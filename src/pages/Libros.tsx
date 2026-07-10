@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Table, Button, Input, Space, Tag, message, Modal, Form, InputNumber, Spin } from 'antd';
+import { Table, Button, Input, Space, Tag, message, Modal, Form, Spin } from 'antd';
 import { PlusOutlined, SearchOutlined, DeleteOutlined, EditOutlined, DatabaseOutlined } from '@ant-design/icons';
 import { useLibros } from '../context/LibrosContext';
 import { useAuth } from '../context/AuthContext';
