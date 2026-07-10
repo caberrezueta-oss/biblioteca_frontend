@@ -1,68 +1,71 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
-interface Usuario {
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import api from '../services/api';
+
+interface User {
   id: number;
   nombre: string;
   email: string;
-  rol: 'admin' | 'user';
+  rol: string;
 }
 
 interface AuthContextType {
-  user: Usuario | null;
-  token: string | null;
+  user: User | null;
   login: (email: string, password: string) => Promise<void>;
+  register: (nombre: string, email: string, password: string, rol: string) => Promise<void>;
   logout: () => void;
+  loading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const USUARIOS_PRUEBA = [
-  { id: 1, nombre: 'Administrador', email: 'admin@biblioteca.com', password: 'admin123', rol: 'admin' as const },
-  { id: 2, nombre: 'Usuario', email: 'user@biblioteca.com', password: 'user123', rol: 'user' as const },
-];
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<Usuario | null>(() => {
-    const stored = localStorage.getItem('user');
-    return stored ? JSON.parse(stored) : null;
-  });
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem('token'));
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    const userData = localStorage.getItem('user');
+    if (token && userData) {
+      setUser(JSON.parse(userData));
+    }
+    setLoading(false);
+  }, []);
 
   const login = async (email: string, password: string) => {
-    const encontrado = USUARIOS_PRUEBA.find(
-      (u) => u.email === email && u.password === password
-    );
-
-    if (!encontrado) {
-      throw new Error('Credenciales inválidas');
+    try {
+      const response = await api.post('/auth/login', { email, password });
+      const { access_token, user } = response.data; // ✅ Cambio clave: access_token
+      localStorage.setItem('token', access_token);    // ✅ Guardamos access_token
+      localStorage.setItem('user', JSON.stringify(user));
+      setUser(user);
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || 'Error al iniciar sesión');
     }
+  };
 
-    const { password: _pw, ...usuario } = encontrado;
-    const fakeToken = `fake-jwt-${usuario.id}-${Date.now()}`;
-
-    setUser(usuario);
-    setToken(fakeToken);
-    localStorage.setItem('user', JSON.stringify(usuario));
-    localStorage.setItem('token', fakeToken);
+  const register = async (nombre: string, email: string, password: string, rol: string) => {
+    try {
+      await api.post('/auth/register', { nombre, email, password, rol });
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || 'Error al registrar');
+    }
   };
 
   const logout = () => {
-    setUser(null);
-    setToken(null);
-    localStorage.removeItem('user');
     localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout }}>
+    <AuthContext.Provider value={{ user, login, register, logout, loading }}>
       {children}
     </AuthContext.Provider>
   );
-}
+};
 
-export function useAuth() {
+export const useAuth = () => {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth debe usarse dentro de AuthProvider');
-  }
+  if (!context) throw new Error('useAuth debe usarse dentro de AuthProvider');
   return context;
-}
+};

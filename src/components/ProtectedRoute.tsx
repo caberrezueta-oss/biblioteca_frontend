@@ -1,16 +1,20 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { type ReactNode } from 'react';
+
 interface ProtectedRouteProps {
-  children: ReactNode;
+  allowedRoles?: string[];
 }
 
-const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
-  const { token } = useAuth();
-  if (!token) {
+export default function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
+  const { user } = useAuth() as any;
+
+  if (!user) {
     return <Navigate to="/login" replace />;
   }
-  return <>{children}</>;
-};
 
-export default ProtectedRoute;
+  if (allowedRoles && !allowedRoles.includes(user.rol)) {
+    return <Navigate to="/libros" replace />;
+  }
+
+  return <Outlet />;
+}
